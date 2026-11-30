@@ -144,6 +144,13 @@ export async function POST(req:Request){
       if(result.error&&/column|schema cache|day_index|span_nights/i.test(result.error.message))result=await s.from('itinerary_items').insert(base).select().single();
       if(result.error)throw result.error;await emit(s,tripId,uid,'itinerary_item_added',{item_id:result.data.id,type:x.type||'activity'});return NextResponse.json({ok:true,data:result.data});
     }
+    if(action==='itinerary_delete'){
+      const itemId=String(x.item_id||'');if(!itemId)return fail('Choose a block to delete.');
+      if(!planner)return fail('Only planners can delete itinerary blocks.',403);
+      const {data:deleted,error}=await s.from('itinerary_items').delete().eq('trip_id',tripId).eq('id',itemId).select('id,title');if(error)throw error;
+      if(!deleted?.length)return fail('That itinerary block no longer exists.',404);
+      await emit(s,tripId,uid,'itinerary_item_deleted',{item_id:itemId,title:deleted[0].title});return NextResponse.json({ok:true,deleted:true});
+    }
     if(action==='itinerary_move'){
       const itemId=String(x.item_id||''),day=String(x.day||'');if(!itemId||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day))return fail('Choose a valid itinerary day.');
       if(!planner)return fail('Only planners can move itinerary blocks.',403);
