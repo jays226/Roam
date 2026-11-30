@@ -290,3 +290,32 @@ body{background:var(--roam-bg);color:var(--roam-text)}
 .popular-template-card small{color:var(--roam-muted)}
 @media(max-width:520px){.popular-template-section{padding-left:20px;padding-right:20px}.popular-template-section>.row{align-items:center}}
 @media(prefers-reduced-motion:reduce){.home-hero h1 .home-headline-word{will-change:auto}.popular-template-card,.popular-template-card .template-cover{transition:none}}
+.fare-matrix-card{display:grid;gap:10px;margin:16px 0;padding:clamp(14px,4vw,22px)}
+.fare-matrix-card h2{font-size:clamp(21px,5vw,28px);line-height:1.12;letter-spacing:-.5px;margin:0}
+.fare-matrix-card>p{margin:0;line-height:1.45}
+.fare-origin{max-width:420px}
+.fare-matrix-scroll{overflow:auto;margin:4px -4px;padding:2px 4px 8px;overscroll-behavior-x:contain}
+.fare-matrix{border-collapse:separate;border-spacing:4px;min-width:650px;width:100%;font-size:11px}
+.fare-matrix caption{text-align:left;color:var(--roam-muted);padding:0 0 6px}
+.fare-matrix th{font-weight:700;color:var(--roam-muted);white-space:nowrap;text-align:center;padding:4px}
+.fare-matrix thead th:first-child,.fare-matrix tbody th{text-align:left;position:sticky;left:0;background:var(--roam-surface);z-index:1}
+.fare-matrix thead th:first-child span{font-weight:500}
+.fare-matrix td{padding:0}
+.fare-date-cell{width:100%;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;border:1px solid var(--roam-border);border-radius:9px;background:var(--roam-raised);color:var(--roam-text);font-size:10px;line-height:1.1;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.fare-date-cell:hover:not(:disabled){border-color:var(--roam-orange);transform:translateY(-1px)}
+.fare-date-cell.selected{background:#fff0e4;border:2px solid var(--roam-orange);font-weight:800}
+.fare-date-cell:disabled{opacity:.28;cursor:not-allowed}
+.fare-date-arrow{color:var(--roam-muted);font-size:9px}
+.fare-matrix-note{padding:10px 12px!important;border-radius:12px;background:var(--roam-raised);font-size:12px;color:var(--roam-muted)}
+.fare-selection{justify-content:space-between;align-items:center;padding:10px 0}
+.fare-selection>div{display:grid;gap:3px}.fare-selection small{font-size:12px}
+.fare-selection .btn{min-height:42px;white-space:nowrap}
+@media(max-width:480px){.fare-selection{align-items:stretch;flex-direction:column}.fare-selection .btn{width:100%}}
+.flight-live{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.flight-live .chip{font-size:11px;padding:2px 8px}.flight-progress{display:block;flex-basis:100%;height:4px;border-radius:4px;background:var(--roam-border);overflow:hidden}.flight-progress span{display:block;height:100%;background:var(--roam-orange)}.flight-live-note{font-size:12px;margin:0 0 10px}
+.flight-finder{display:grid;gap:10px}.flight-entry-select button{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px}.flight-recommended{flex-basis:100%;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--roam-orange)}.segmented button.active .flight-recommended{color:#181a1d}
+.flight-ai,.flight-lookup,.flight-manual{display:grid;gap:8px}.flight-ai-text{min-height:96px;resize:vertical;font:inherit}.flight-manual-heading{margin-top:8px}
+.flight-results{display:grid;gap:12px}.flight-leg{display:grid;gap:6px}.flight-leg-note{font-size:12px;margin:0}.flight-candidates{display:grid;gap:6px}
+.flight-candidate{position:relative;display:grid;gap:3px;text-align:left;padding:10px 34px 10px 12px;border:1px solid var(--roam-border);border-radius:12px;background:var(--roam-raised);color:var(--roam-text);cursor:pointer;font:inherit;min-height:44px}.flight-candidate:hover{border-color:var(--roam-orange)}.flight-candidate.selected{border-color:var(--roam-orange);box-shadow:0 0 0 1px var(--roam-orange)}.flight-candidate small{font-size:12px}.flight-candidate-check{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--roam-orange)}
+.flight-summary{display:grid;gap:8px;margin:6px 0}.flight-summary-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--roam-border);border-radius:12px;background:var(--roam-raised)}.flight-summary-row svg{margin-top:3px;color:var(--roam-orange);flex-shrink:0}.flight-summary-row>div{display:grid;gap:2px;min-width:0}
+.link-button{border:0;background:none;padding:0;color:var(--roam-orange);font:inherit;cursor:pointer;text-decoration:underline}
+.flight-demo-note{justify-self:start;font-size:11px;margin:0}

@@ -51,14 +51,26 @@ export async function POST(req:Request){
       const validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`));
       if(!destination||!validDate(startDate)||!validDate(endDate)||endDate<startDate)return fail('Choose a destination and a valid date range.');
       const nights=Math.max(1,Math.round((Date.parse(`${endDate}T12:00:00Z`)-Date.parse(`${startDate}T12:00:00Z`))/86400000));
-      const update=await s.from('trips').update({destination,start_date:startDate,end_date:endDate,date_mode:'exact',window_start:null,window_end:null,nights,journey_stage:'travel'}).eq('id',tripId);
-      if(update.error){if(/journey_stage|column|schema cache/i.test(update.error.message))return fail('Apply supabase/migrations/0008_assisted_journey.sql to turn on the guided AI planning flow.',503);throw update.error;}
+      const update=await s.from('trips').update({destination,start_date:startDate,end_date:endDate,date_mode:'window',window_start:startDate,window_end:endDate,nights,journey_stage:'fares'}).eq('id',tripId);
+      if(update.error){if(/journey_stage|column|schema cache/i.test(update.error.message))return fail('Apply supabase/migrations/0009_fare_comparison_stage.sql to enable the flight date comparison step.',503);throw update.error;}
+      await emit(s,tripId,uid,'assisted_destination_dates_chosen',{destination,date_mode:'window',nights});return NextResponse.json({ok:true});
+    }
+    if(action==='assisted_fares_confirm'){
+      if(!planner)return fail('Only the organizers can confirm the trip dates.',403);
+      const startDate=String(x.start_date||''),endDate=String(x.end_date||''),validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`));
+      if(!validDate(startDate)||!validDate(endDate)||endDate<=startDate)return fail('Choose a valid departure and return date.');
+      const nights=Math.round((Date.parse(`${endDate}T12:00:00Z`)-Date.parse(`${startDate}T12:00:00Z`))/86400000);
+      if(nights<1||nights>60)return fail('Choose a trip between 1 and 60 nights.');
+      const tripResult=await s.from('trips').select('destination,journey_stage').eq('id',tripId).single();if(tripResult.error)throw tripResult.error;
+      if(tripResult.data.journey_stage!=='fares')return fail('This trip is not at the fare comparison step.');
+      const update=await s.from('trips').update({start_date:startDate,end_date:endDate,date_mode:'exact',window_start:null,window_end:null,nights,journey_stage:'travel'}).eq('id',tripId);
+      if(update.error){if(/journey_stage|column|schema cache/i.test(update.error.message))return fail('Apply supabase/migrations/0009_fare_comparison_stage.sql to enable the flight date comparison step.',503);throw update.error;}
       await s.from('member_travel').delete().eq('trip_id',tripId);
       await s.from('trip_cities').delete().eq('trip_id',tripId);
-      const cityNames=destination.split(/\s*(?:→|>|\|)\s*/).filter(Boolean);let startDay=1;
+      const cityNames=String(tripResult.data.destination||'').split(/\s*(?:→|>|\|)\s*/).filter(Boolean);let startDay=1;
       const cityRows=cityNames.map((city:string,index:number)=>{const cityNights=index===cityNames.length-1?Math.max(1,nights-(cityNames.length-1)):Math.max(1,Math.floor(nights/cityNames.length)),row={trip_id:tripId,city,position:index,start_day:startDay,nights:cityNights};startDay+=cityNights;return row;});
       if(cityRows.length){const citySave=await s.from('trip_cities').insert(cityRows);if(citySave.error&&!['42P01','PGRST205'].includes(citySave.error.code||''))throw citySave.error;}
-      await emit(s,tripId,uid,'assisted_destination_dates_chosen',{destination,date_mode:'exact',nights});return NextResponse.json({ok:true});
+      await emit(s,tripId,uid,'assisted_fare_dates_confirmed',{start_date:startDate,end_date:endDate,nights});return NextResponse.json({ok:true});
     }
     if(action==='assisted_revise'){
       if(!planner)return fail('Only the organizers can change the destination and dates.',403);
@@ -164,8 +176,14 @@ export async function POST(req:Request){
     }
     if(action==='travel_save'){
       const mode=String(x.mode||'');if(!['flight','train_bus','driving','already_there'].includes(mode))return fail('Choose how you are getting there.');
-      const record={trip_id:tripId,user_id:uid,mode,origin:String(x.origin||'').trim().slice(0,120)||null,carrier:String(x.carrier||'').trim().slice(0,80)||null,travel_number:String(x.travel_number||'').trim().slice(0,30)||null,depart_at:x.depart_at||null,arrive_at:x.arrive_at||null,return_depart_at:x.return_depart_at||null,return_arrive_at:x.return_arrive_at||null,booked:x.booked==='true'||x.booked===true,updated_at:new Date().toISOString()};
-      const {error}=await s.from('member_travel').upsert(record,{onConflict:'trip_id,user_id'});if(error){if(['42P01','PGRST205'].includes(error.code||''))return fail('Apply supabase/migrations/0004_journey_foundation.sql to save travel details.',503);throw error;}
+      const when=(value:unknown)=>typeof value==='string'&&value&&Number.isFinite(Date.parse(value))?new Date(value).toISOString():null;
+      const returnTravelNumber=String(x.return_travel_number||'').trim().slice(0,30)||null,returnCarrier=String(x.return_carrier||'').trim().slice(0,80)||null,flightEntry=['ai','lookup','manual'].includes(x.flight_entry)?x.flight_entry:null;
+      const record={trip_id:tripId,user_id:uid,mode,origin:String(x.origin||'').trim().slice(0,120)||null,carrier:String(x.carrier||'').trim().slice(0,80)||null,travel_number:String(x.travel_number||'').trim().slice(0,30)||null,depart_at:when(x.depart_at),arrive_at:when(x.arrive_at),return_depart_at:when(x.return_depart_at),return_arrive_at:when(x.return_arrive_at),booked:x.booked==='true'||x.booked===true,updated_at:new Date().toISOString()};
+      const flightFields=mode==='flight'?{return_travel_number:returnTravelNumber,return_carrier:returnCarrier,flight_entry:flightEntry}:{return_travel_number:null,return_carrier:null,flight_entry:null};
+      let {error}=await s.from('member_travel').upsert({...record,...flightFields},{onConflict:'trip_id,user_id'});
+      // Before migration 0011 the flight columns don't exist; still save the core travel details.
+      if(error&&(error.code==='PGRST204'||error.code==='42703')){if(returnTravelNumber)return fail('Apply supabase/migrations/0011_flight_tracking.sql to save a return flight.',503);({error}=await s.from('member_travel').upsert(record,{onConflict:'trip_id,user_id'}))}
+      if(error){if(['42P01','PGRST205'].includes(error.code||''))return fail('Apply supabase/migrations/0004_journey_foundation.sql to save travel details.',503);throw error;}
       await emit(s,tripId,uid,'travel_details_saved',{mode,booked:record.booked});return NextResponse.json({ok:true});
     }
     if(action==='activity_signup'){
