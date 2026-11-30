@@ -162,8 +162,8 @@ export default function CrewTravel({tripId,members,travel,currentUserId,destinat
   // Booked flyers should confirm a flight before saving; everyone else can save as-is.
   const flightReady=values.mode!=='flight'||!values.booked||entry==='manual'||!editingFlights||Boolean(values.travel_number||values.return_travel_number);
 
-  return <section className="card crew-travel">
-    <div className="row"><div><div className="eyebrow">GETTING THERE</div><h2 style={{margin:'6px 0'}}>Travel plans</h2><p className="muted" style={{margin:0}}>{booked} of {members.length} crew booked travel</p></div><Plane color="#f59a3c"/></div>
+  return <section className="card crew-travel tone-aqua">
+    <div className="row"><div><div className="eyebrow">GETTING THERE</div><h2 style={{margin:'6px 0'}}>Travel plans</h2><p className="muted" style={{margin:0}}>{booked} of {members.length} crew booked travel</p></div><Plane color="#13615f"/></div>
     <div className="travel-status-list">{members.map(member=>{const plan=travel.find(item=>item.user_id===member.user_id),name=member.users?.first_name||'Traveler',flights=live[member.user_id]||[];return <div className="travel-status-row" key={member.user_id}><span className="avatar">{name[0]}</span><div><b>{name}{member.user_id===currentUserId?' · You':''}</b><small className="muted">{plan?`${plan.mode?.replace('_',' / ')} · ${plan.booked?'Booked':'Planning'}${flights.some(f=>f.state==='live')?'':summary(plan)}`:'Travel not added yet'}</small>{flights.map(f=><FlightStatus key={f.leg} flight={f}/>)}</div>{plan?.booked&&<Check size={17} className="travel-booked-icon"/>}</div>})}</div>
     {liveNote&&<p className="muted flight-live-note">{liveNote}</p>}
     <button className="btn secondary" type="button" onClick={()=>setOpen(!open)}>{open?<><X size={15}/>Close</>:mine?'Edit your travel':'Add your travel'}</button>

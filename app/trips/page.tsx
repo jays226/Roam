@@ -51,14 +51,14 @@ export default function Trips(){
     </header>
     <section className="section">
       <div className="row">
-        <div><div className="eyebrow">YOUR CREW, YOUR GETAWAYS</div><h1 style={{fontSize:34,margin:'8px 0'}}>Your trips</h1></div>
+        <div><div className="eyebrow">YOUR CREW, YOUR GETAWAYS</div><h1 style={{fontSize:34,margin:'8px 0'}}>Your <span className="script">trips</span></h1></div>
         <Link href="/create" className="btn"><Plus size={18}/> Start trip</Link>
       </div>
       {loading&&<TripListSkeleton/>}
       {error&&<div className="card"><h2>Sign in to see your trips</h2><p className="muted">Your trips are saved to your phone-number profile.</p><Link className="btn" href="/login">Sign in <ArrowRight size={16}/></Link></div>}
-      {actionError&&<div className="card" role="alert" style={{color:'#e5484d'}}>{actionError}</div>}
+      {actionError&&<div className="card" role="alert" style={{color:'#bd3f45'}}>{actionError}</div>}
       {!loading&&!error&&rows.length===0&&<div className="card"><div className="avatar"><Compass size={18}/></div><h2>No trips yet</h2><p className="muted">Start one, or join a friend from their invite link. Your trips will all show up here.</p><Link className="btn" href="/create">Start a trip <ArrowRight size={16}/></Link></div>}
-      <div style={{display:'grid',gap:16}}>
+      <div className="trip-list" style={{display:'grid',gap:16}}>
         {rows.map(({trip,membership})=><article key={trip.id} className="card" style={{padding:0,overflow:'hidden'}}>
           <Link href={`/t/${trip.invite_code}`} style={{display:'block',textDecoration:'none',color:'inherit'}}>
             <div className="cover" style={{minHeight:185,background:trip.cover_image?`linear-gradient(180deg,#16181c10,#16181cdd),url(${trip.cover_image}) center/cover`:'linear-gradient(135deg,#2e6e8e,#22252b 68%,#f59a3c)'}}>
@@ -67,9 +67,9 @@ export default function Trips(){
           </Link>
           <div className="row" style={{padding:'12px 16px'}}>
             <Link href={`/t/${trip.invite_code}`} className="row muted" style={{justifyContent:'flex-start',fontSize:13,textDecoration:'none',flex:1,minWidth:0}}>
-              <CalendarDays size={15}/>{trip.start_date?new Date(trip.start_date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Dates flexible'} · {membership.role}<ArrowRight size={17} color="#f59a3c"/>
+              <CalendarDays size={15}/>{trip.start_date?new Date(trip.start_date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Dates flexible'} · {membership.role}<ArrowRight size={17} color="#ad4217"/>
             </Link>
-            {membership.role==='admin'&&<button type="button" className="btn secondary" aria-label={`Delete ${trip.name}`} title="Delete trip" disabled={deletingId===trip.id} onClick={()=>deleteTrip(trip)} style={{color:'#e5484d',padding:'9px 11px',flexShrink:0}}>
+            {membership.role==='admin'&&<button type="button" className="btn secondary" aria-label={`Delete ${trip.name}`} title="Delete trip" disabled={deletingId===trip.id} onClick={()=>deleteTrip(trip)} style={{color:'#bd3f45',padding:'9px 11px',flexShrink:0}}>
               <Trash2 size={17}/><span>{deletingId===trip.id?'Deleting…':'Delete'}</span>
             </button>}
           </div>
