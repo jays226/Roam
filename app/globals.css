@@ -411,3 +411,22 @@ h1,h2,h3,.page-title{font-family:var(--font-heading),Arial,Helvetica,sans-serif;
 .block-details{display:grid;gap:7px;padding:6px 4px 4px;border-top:1px solid var(--roam-border);margin-top:4px;animation:block-in .18s ease-out both}
 .block-details .block-type{font-size:10.5px}
 @media(prefers-reduced-motion:reduce){.block-details{animation:none}.block-caret svg{transition:none}}
+
+/* Crew flights pinned to the itinerary (read-only here). */
+.flight-block{border-style:dashed;border-left-style:solid;background:color-mix(in srgb,var(--block-accent) 6%,#fff)}
+.flight-lock{cursor:default;color:var(--roam-muted)}
+.flight-lock:hover{background:transparent;color:var(--roam-muted)}
+.flight-edit-link{justify-self:start;font-size:12.5px;font-weight:700;color:var(--block-accent);text-decoration:none;padding:6px 0}
+.flight-edit-link:hover{text-decoration:underline}
+
+/* Collapsible sections on trip pages (components/collapsible-sections.tsx). */
+.card[data-collapsible]{position:relative}
+.card[data-collapsible]>[data-card-head]{padding-right:44px;cursor:pointer}
+.card[data-collapsed="true"]>[data-card-head] h2,.card[data-collapsed="true"]>[data-card-head] h3,.card[data-collapsed="true"]>h2[data-card-head],.card[data-collapsed="true"]>h3[data-card-head]{margin-bottom:0}
+.card[data-collapsed="true"]>*:not([data-card-head]):not(.section-toggle){display:none!important}
+.card[data-collapsed="true"]{padding-top:14px;padding-bottom:14px}
+.section-toggle{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:10px;background:transparent;color:var(--tone-ink,var(--roam-muted));cursor:pointer;transition:background .15s}
+.section-toggle:hover{background:color-mix(in srgb,var(--tone-ink,#292521) 9%,transparent)}
+.section-toggle svg{transition:transform .2s ease}
+.card[data-collapsed="false"]>.section-toggle svg{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){.section-toggle svg{transition:none}}
