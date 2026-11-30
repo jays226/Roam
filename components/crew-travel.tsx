@@ -116,8 +116,8 @@ export default function CrewTravel({tripId,members,travel,currentUserId,destinat
 
   const legPicker=(leg:Leg)=>{
     const result=results?.[leg];if(!result)return null;
-    if(!result.candidates.length)return result.note?<div className="flight-leg"><div className="eyebrow">{legLabel[leg].toUpperCase()}</div><p className="muted flight-leg-note">{result.note}</p></div>:null;
-    return <div className="flight-leg"><div className="eyebrow">{legLabel[leg].toUpperCase()}{result.candidates.length>1&&!picked[leg]?' · WHICH ONE IS YOURS?':''}</div>
+    if(!result.candidates.length)return result.note?<div className="flight-leg"><div className="eyebrow"><span className="eyebrow-icon" aria-hidden="true">{leg==='outbound'?'🛫':'🛬'}</span>{legLabel[leg]}</div><p className="muted flight-leg-note">{result.note}</p></div>:null;
+    return <div className="flight-leg"><div className="eyebrow"><span className="eyebrow-icon" aria-hidden="true">{leg==='outbound'?'🛫':'🛬'}</span>{legLabel[leg]}{result.candidates.length>1&&!picked[leg]?' · which one is yours?':''}</div>
       <div className="flight-candidates">{result.candidates.map(c=><CandidateCard key={`${c.ident}-${c.departs}`} candidate={c} selected={picked[leg]?.ident===c.ident&&picked[leg]?.departs===c.departs} onSelect={()=>choose(leg,picked[leg]?.ident===c.ident&&picked[leg]?.departs===c.departs?null:c)}/>)}</div>
       {result.note&&<p className="muted flight-leg-note">{result.note}</p>}</div>;
   };
@@ -141,10 +141,10 @@ export default function CrewTravel({tripId,members,travel,currentUserId,destinat
     </div>}
     {entry==='manual'&&<div className="flight-manual">
       <label className="label">Where are you flying from?</label><input className="input" value={values.origin} onChange={e=>set('origin',e.target.value)} placeholder="JFK or your city"/>
-      <div className="eyebrow flight-manual-heading">FLIGHT THERE</div>
+      <div className="eyebrow flight-manual-heading"><span className="eyebrow-icon" aria-hidden="true">🛫</span>Flight there</div>
       <div className="row"><label className="field-grow">Airline<input className="input" value={values.carrier} onChange={e=>set('carrier',e.target.value)} placeholder="Delta"/></label><label className="field-grow">Flight number<input className="input" value={values.travel_number} onChange={e=>set('travel_number',e.target.value)} placeholder="DL 123"/></label></div>
       <div className="row"><label className="field-grow">Departs<input className="input" type="datetime-local" value={toInput(values.depart_at)} onChange={e=>set('depart_at',fromInput(e.target.value))}/></label><label className="field-grow">Lands<input className="input" type="datetime-local" value={toInput(values.arrive_at)} onChange={e=>set('arrive_at',fromInput(e.target.value))}/></label></div>
-      <div className="eyebrow flight-manual-heading">FLIGHT HOME</div>
+      <div className="eyebrow flight-manual-heading"><span className="eyebrow-icon" aria-hidden="true">🛬</span>Flight home</div>
       <div className="row"><label className="field-grow">Airline<input className="input" value={values.return_carrier} onChange={e=>set('return_carrier',e.target.value)} placeholder="Delta"/></label><label className="field-grow">Flight number<input className="input" value={values.return_travel_number} onChange={e=>set('return_travel_number',e.target.value)} placeholder="DL 456"/></label></div>
       <div className="row"><label className="field-grow">Departs<input className="input" type="datetime-local" value={toInput(values.return_depart_at)} onChange={e=>set('return_depart_at',fromInput(e.target.value))}/></label><label className="field-grow">Lands<input className="input" type="datetime-local" value={toInput(values.return_arrive_at)} onChange={e=>set('return_arrive_at',fromInput(e.target.value))}/></label></div>
       <small className="muted">Times are in your current timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</small>
@@ -163,7 +163,7 @@ export default function CrewTravel({tripId,members,travel,currentUserId,destinat
   const flightReady=values.mode!=='flight'||!values.booked||entry==='manual'||!editingFlights||Boolean(values.travel_number||values.return_travel_number);
 
   return <section className="card crew-travel tone-aqua">
-    <div className="row"><div><div className="eyebrow">GETTING THERE</div><h2 style={{margin:'6px 0'}}>Travel plans</h2><p className="muted" style={{margin:0}}>{booked} of {members.length} crew booked travel</p></div><Plane color="#13615f"/></div>
+    <div className="row"><div><div className="eyebrow"><span className="eyebrow-icon" aria-hidden="true">✈️</span>Getting there</div><h2 style={{margin:'6px 0'}}>Travel plans</h2><p className="muted" style={{margin:0}}>{booked} of {members.length} crew booked travel</p></div><Plane color="#13615f"/></div>
     <div className="travel-status-list">{members.map(member=>{const plan=travel.find(item=>item.user_id===member.user_id),name=member.users?.first_name||'Traveler',flights=live[member.user_id]||[];return <div className="travel-status-row" key={member.user_id}><span className="avatar">{name[0]}</span><div><b>{name}{member.user_id===currentUserId?' · You':''}</b><small className="muted">{plan?`${plan.mode?.replace('_',' / ')} · ${plan.booked?'Booked':'Planning'}${flights.some(f=>f.state==='live')?'':summary(plan)}`:'Travel not added yet'}</small>{flights.map(f=><FlightStatus key={f.leg} flight={f}/>)}</div>{plan?.booked&&<Check size={17} className="travel-booked-icon"/>}</div>})}</div>
     {liveNote&&<p className="muted flight-live-note">{liveNote}</p>}
     <button className="btn secondary" type="button" onClick={()=>setOpen(!open)}>{open?<><X size={15}/>Close</>:mine?'Edit your travel':'Add your travel'}</button>

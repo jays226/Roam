@@ -51,7 +51,7 @@ export default function Trips(){
     </header>
     <section className="section">
       <div className="row">
-        <div><div className="eyebrow">YOUR CREW, YOUR GETAWAYS</div><h1 style={{fontSize:34,margin:'8px 0'}}>Your <span className="script">trips</span></h1></div>
+        <div><div className="eyebrow">Your crew, your getaways</div><h1 style={{fontSize:34,margin:'8px 0'}}><span className="script">Your trips</span></h1></div>
         <Link href="/create" className="btn"><Plus size={18}/> Start trip</Link>
       </div>
       {loading&&<TripListSkeleton/>}

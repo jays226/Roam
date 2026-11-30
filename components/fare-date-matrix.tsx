@@ -17,7 +17,7 @@ export default function FareDateMatrix({tripId,origin:initialOrigin,destination,
   const money=(amount:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(amount);
   async function refreshFares(){setChecking(true);setError('');try{const response=await fetch('/api/flight-prices',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({trip_id:tripId,origin,destination,start_date:startDate,end_date:endDate})}),data=await response.json();if(!response.ok)throw new Error(data.error||'Could not check fares.');setFares(data.fares||[]);setCheckedAt(data.checkedAt||'');if(data.error)setError(data.error)}catch(e){setError(e instanceof Error?e.message:'Could not check fares right now.')}finally{setChecking(false)}}
   return <section className="fare-matrix-card card" aria-label="Flexible date comparison">
-    <div className="eyebrow">COMPARE FLIGHT DATES</div><h2>Could shifting a day save the crew money?</h2>
+    <div className="eyebrow"><span className="eyebrow-icon" aria-hidden="true">📅</span>Compare flight dates</div><h2>Could shifting a day save the crew money?</h2>
     <p className="muted">Check current round-trip economy fares, then choose the dates that fit the crew.</p>
     <label className="label" htmlFor={`fare-origin-${tripId}`}>Flying from</label><input id={`fare-origin-${tripId}`} className="input fare-origin" value={origin} onChange={event=>setOrigin(event.target.value)} placeholder="Airport or city (for example, JFK)"/>
     <button className="btn secondary fare-refresh" type="button" disabled={checking||!origin.trim()} onClick={()=>void refreshFares()}><Plane size={16}/>{checking?'Checking current fares…':'Refresh live prices'}</button>
