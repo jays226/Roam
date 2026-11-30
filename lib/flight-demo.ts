@@ -36,7 +36,12 @@ function legCandidates(opts:{seed:string;date:string;origin:string;destination:s
   return parsed?[make(0,base)]:[make(0,base),make(1,base),make(2,base)];
 }
 
-export function demoLegs(input:{mode:'ai'|'lookup';text?:string;home?:string|null;tripDestination:string;startDate:string|null;endDate:string|null;outbound?:{flight?:string;date?:string|null};ret?:{flight?:string;date?:string|null};tzOffset:number}){
+export type AIHint={airline_code:string|null;flight_number:string|null;origin_airport:string|null;destination_airport:string|null;date:string|null;approx_hour:number|null};
+const code=(v:string|null|undefined)=>v&&/^[A-Za-z]{3}$/.test(v.trim())?v.trim().toUpperCase():null;
+
+export function demoLegs(input:{mode:'ai'|'lookup';text?:string;home?:string|null;tripDestination:string;startDate:string|null;endDate:string|null;outbound?:{flight?:string;date?:string|null};ret?:{flight?:string;date?:string|null};tzOffset:number;
+  /** What real AI extracted from the text, when AI is configured. Overrides the keyword parsing. */
+  ai?:Record<'outbound'|'return',AIHint|null>|null}){
   const text=input.text||'';
   const destination=airportFor(input.tripDestination,input.tripDestination.replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase()||'MIA');
   // Home: what they typed in the home field, else the first airport/city in the text that isn't the destination.
@@ -55,7 +60,17 @@ export function demoLegs(input:{mode:'ai'|'lookup';text?:string;home?:string|nul
   const hourIn=(part?:string)=>part?HOURS.find(([pattern])=>pattern.test(part))?.[1]??null:null;
   const mentionsReturn=input.mode==='lookup'?Boolean(input.ret?.flight):(back!==undefined||numbers.length>1||text.trim().length>0);
   const leg=(which:'outbound'|'return')=>{
-    const isOut=which==='outbound',date=(isOut?input.outbound?.date||textDates[0]||input.startDate:input.ret?.date||textDates[1]||input.endDate);
+    const isOut=which==='outbound';
+    if(input.ai){
+      // Real AI read the text; only the flight times/numbers below are fabricated.
+      const h=input.ai[which];if(!h)return {hint:null,candidates:[]};
+      const legDate=(h.date&&Number.isFinite(Date.parse(h.date))?h.date:null)||(isOut?input.startDate:input.endDate);
+      if(!legDate)return {hint:null,candidates:[],note:'Add the date you fly so we can find this flight.'};
+      const flight=h.flight_number?`${h.airline_code||''}${h.flight_number}`:null;
+      const from=code(h.origin_airport)||(isOut?home:destination),to=code(h.destination_airport)||(isOut?destination:home);
+      return {hint:{airline_name:null,date:legDate,approx_hour:h.approx_hour},candidates:legCandidates({seed:`${which}|${text}|${flight}|${legDate}`,date:legDate,origin:from,destination:to,airline:h.airline_code?.toUpperCase()||airline,flight,hour:h.approx_hour,tzOffset:input.tzOffset})};
+    }
+    const date=(isOut?input.outbound?.date||textDates[0]||input.startDate:input.ret?.date||textDates[1]||input.endDate);
     const flight=input.mode==='lookup'?(isOut?input.outbound?.flight:input.ret?.flight)||null:numbers[isOut?0:1]||null;
     if(input.mode==='lookup'&&!flight)return {hint:null,candidates:[]};
     if(!isOut&&!mentionsReturn)return {hint:null,candidates:[]};

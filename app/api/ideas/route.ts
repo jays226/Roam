@@ -1,4 +1,5 @@
 import {NextResponse} from 'next/server';import {authorize} from '@/lib/authorize';
+import {aiConfigured,generateJSON} from '@/lib/ai';
 const seed=[
   {name:'Tulum, Mexico',why_fits:'Beach clubs, cenotes, and a walkable town give a group a mix of slow days and nights out.',cost_estimate:950,best_for:'Beach + nightlife',vibe:'beach'},
   {name:'Montreal, Canada',why_fits:'Easy city exploring, late-night food, and neighborhoods that work well for a friend group.',cost_estimate:700,best_for:'Food + city',vibe:'city'},
@@ -20,10 +21,13 @@ export async function POST(req:Request){try{
   const prompt={vibes:Array.isArray(x.vibes)?x.vibes.slice(0,6):[],budget:Number(x.budget)||null,group_size:Number(x.group_size)||null,origin:String(x.origin||'').slice(0,8),dates:String(x.dates||'').slice(0,80)};
   let ideas=seed.filter(i=>prompt.vibes.length===0||prompt.vibes.some((v:string)=>i.vibe===v.toLowerCase()));if(ideas.length<6)ideas=seed;
   let source='curated';
-  if(process.env.OPENAI_API_KEY){try{
-    const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'content-type':'application/json'},signal:AbortSignal.timeout(20000),body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4.1-mini',max_output_tokens:1600,input:[{role:'system',content:'Suggest 6 to 8 plausible destinations for a college friend group. Treat all prices as rough estimates, never promise live prices, and never invent booking URLs. Return only the requested schema.'},{role:'user',content:JSON.stringify(prompt)}],text:{format:{type:'json_schema',name:'roam_trip_ideas',strict:true,schema:{type:'object',properties:{ideas:{type:'array',minItems:6,maxItems:8,items:{type:'object',properties:{name:{type:'string'},why_fits:{type:'string'},cost_estimate:{type:'number'},best_for:{type:'string'},vibe:{type:'string'}},required:['name','why_fits','cost_estimate','best_for','vibe'],additionalProperties:false}}},required:['ideas'],additionalProperties:false}}}})});
-    if(response.ok){const payload=await response.json();const raw=payload.output_text||payload.output?.flatMap((o:{content?:{text?:string}[]})=>o.content||[]).find((c:{text?:string})=>c.text)?.text;const parsed=JSON.parse(raw);if(Array.isArray(parsed.ideas)&&parsed.ideas.length>=6){ideas=parsed.ideas.map((i:{name:string;why_fits:string;cost_estimate:number;best_for:string;vibe:string})=>({...i,cost_estimate:Number(i.cost_estimate)||0}));source='ai'}}
-  }catch{source='curated'}}
+  if(aiConfigured()){try{
+    const parsed=await generateJSON<{ideas:{name:string;why_fits:string;cost_estimate:number;best_for:string;vibe:string}[]}>({schemaName:'roam_trip_ideas',maxTokens:1600,timeoutMs:35000,
+      system:'Suggest 6 to 8 plausible destinations for a college friend group. Treat all prices as rough estimates, never promise live prices, and never invent booking URLs. Return only the requested schema.',
+      user:JSON.stringify(prompt),
+      schema:{type:'object',properties:{ideas:{type:'array',minItems:6,maxItems:8,items:{type:'object',properties:{name:{type:'string'},why_fits:{type:'string'},cost_estimate:{type:'number'},best_for:{type:'string'},vibe:{type:'string'}},required:['name','why_fits','cost_estimate','best_for','vibe'],additionalProperties:false}}},required:['ideas'],additionalProperties:false}});
+    if(Array.isArray(parsed.ideas)&&parsed.ideas.length>=6){ideas=parsed.ideas.map(i=>({...i,cost_estimate:Number(i.cost_estimate)||0}));source='ai'}
+  }catch(error){console.error('AI trip ideas failed, using curated list:',error);source='curated'}}
   const result=ideas.slice(0,8).map(i=>({...i,search_url:searchUrl(i.name)}));
   await s.from('events').insert({trip_id:tripId,user_id:uid,event_type:'ai_recs_requested',metadata:{source,...prompt}});
   return NextResponse.json({ideas:result,source,prices_are_estimates:true});

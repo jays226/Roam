@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server';
 import {authorize} from '@/lib/authorize';
 import {parseFlightNumber,searchSchedules,validDate,type FlightCandidate} from '@/lib/flights';
 import {demoLegs,flightDemoEnabled} from '@/lib/flight-demo';
+import {aiConfigured,generateJSON} from '@/lib/ai';
 
 // Helps a traveler find their booked flights without typing every detail.
 //  mode "ai":     free text (pasted confirmation email or "Delta out of JFK Friday morning")
@@ -19,16 +20,13 @@ const iata=(value:unknown)=>typeof value==='string'&&/^[A-Za-z]{3}$/.test(value.
 const empty=():Hint=>({airline_name:null,airline_code:null,flight_number:null,origin_airport:null,destination_airport:null,date:null,approx_hour:null});
 
 async function extractWithAI(text:string,context:Record<string,unknown>):Promise<{outbound:Hint|null;return:Hint|null}|null>{
-  if(!process.env.OPENAI_API_KEY)return null;
+  if(!aiConfigured())return null;
   try{
-    const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'content-type':'application/json'},signal:AbortSignal.timeout(20000),body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4.1-mini',max_output_tokens:800,input:[
-      {role:'system',content:'Extract a traveler\'s flights for a group trip from what they wrote (often a pasted airline confirmation email, or a casual description). "outbound" is the flight to the trip destination, "return" is the flight home. Use the trip context to fill gaps: if they only name an airline and a time of day, infer the airports from their home airport and the trip destination, and the dates from the trip dates. Convert city names to the main IATA airport code. Only use flight numbers the traveler actually provided; never invent one. Use null for a leg they clearly are not flying, and null for any field you cannot determine.'},
-      {role:'user',content:JSON.stringify({trip:context,traveler_text:text})}],
-      text:{format:{type:'json_schema',name:'traveler_flights',strict:true,schema:{type:'object',properties:{outbound:{anyOf:[hintSchema,{type:'null'}]},return:{anyOf:[hintSchema,{type:'null'}]}},required:['outbound','return'],additionalProperties:false}}}})});
-    if(!response.ok)return null;
-    const payload=await response.json(),raw=payload.output_text||payload.output?.flatMap((item:{content?:{text?:string}[]})=>item.content||[]).find((item:{text?:string})=>item.text)?.text;
-    return JSON.parse(raw);
-  }catch{return null}
+    return await generateJSON<{outbound:Hint|null;return:Hint|null}>({schemaName:'traveler_flights',maxTokens:800,timeoutMs:35000,
+      system:'Extract a traveler\'s flights for a group trip from what they wrote (often a pasted airline confirmation email, or a casual description). "outbound" is the flight to the trip destination, "return" is the flight home. Use the trip context to fill gaps: if they only name an airline and a time of day, infer the airports from their home airport and the trip destination, and the dates from the trip dates. Convert city names to the main IATA airport code. Only use flight numbers the traveler actually provided; never invent one. Use null for a leg they clearly are not flying, and null for any field you cannot determine.',
+      user:JSON.stringify({trip:context,traveler_text:text}),
+      schema:{type:'object',properties:{outbound:{anyOf:[hintSchema,{type:'null'}]},return:{anyOf:[hintSchema,{type:'null'}]}},required:['outbound','return'],additionalProperties:false}});
+  }catch(error){console.error('AI flight extraction failed:',error);return null}
 }
 
 // No AI configured: pull flight numbers out of the text in order (first = outbound, second = return).
@@ -67,9 +65,10 @@ export async function POST(request:Request){
       const text=String(body.text||'').trim().slice(0,6000),tzOffset=Math.max(-840,Math.min(840,Number(body.tz_offset)||0));
       if(mode==='ai'&&text.length<3)return NextResponse.json({error:'Tell us a little about your flight, or paste your confirmation email.'},{status:400});
       if(mode==='lookup'&&!parseFlightNumber(String(body.outbound?.flight||''))&&!parseFlightNumber(String(body.return?.flight||'')))return NextResponse.json({error:'Enter a flight number like DL 123.'},{status:400});
-      const legs=demoLegs({mode,text,home:String(body.home||'')||null,tripDestination:String(trip.destination||''),startDate:start,endDate:end,outbound:{flight:String(body.outbound?.flight||''),date:validDate(body.outbound?.date)?body.outbound.date:null},ret:{flight:String(body.return?.flight||''),date:validDate(body.return?.date)?body.return.date:null},tzOffset});
-      await s.from('events').insert({trip_id:tripId,user_id:uid,event_type:'flight_assist_requested',metadata:{mode,source:'demo'}});
-      return NextResponse.json({source:'demo',demo:true,verified:true,legs});
+      const ai=mode==='ai'?await extractWithAI(text,{destination:trip.destination,start_date:start,end_date:end,traveler_home:String(body.home||'')||null,today:new Date().toISOString().slice(0,10)}):null;
+      const legs=demoLegs({ai,mode,text,home:String(body.home||'')||null,tripDestination:String(trip.destination||''),startDate:start,endDate:end,outbound:{flight:String(body.outbound?.flight||''),date:validDate(body.outbound?.date)?body.outbound.date:null},ret:{flight:String(body.return?.flight||''),date:validDate(body.return?.date)?body.return.date:null},tzOffset});
+      await s.from('events').insert({trip_id:tripId,user_id:uid,event_type:'flight_assist_requested',metadata:{mode,source:ai?'demo+ai':'demo'}});
+      return NextResponse.json({source:ai?'demo+ai':'demo',demo:true,verified:true,legs});
     }
     let hints:{outbound:Hint|null;return:Hint|null};let source:'ai'|'pattern'|'lookup'='lookup';
     if(mode==='lookup'){
@@ -82,7 +81,7 @@ export async function POST(request:Request){
       const home=String(body.home||'').trim().slice(0,100)||null;
       const ai=await extractWithAI(text,{destination:trip.destination,start_date:start,end_date:end,traveler_home:home,today:new Date().toISOString().slice(0,10)});
       hints=ai||extractWithPattern(text,start,end);source=ai?'ai':'pattern';
-      if(!hints.outbound&&!hints.return)return NextResponse.json({error:process.env.OPENAI_API_KEY?'We couldn’t spot a flight in that. Try including the airline and flight number.':'Include your flight number (like DL 123). AI help isn’t set up yet.'},{status:422});
+      if(!hints.outbound&&!hints.return)return NextResponse.json({error:aiConfigured()?'We couldn’t spot a flight in that. Try including the airline and flight number.':'Include your flight number (like DL 123). AI help isn’t set up yet.'},{status:422});
     }
 
     const [outbound,ret]=await Promise.all([resolveLeg(hints.outbound,key,start),resolveLeg(hints.return,key,end)]);

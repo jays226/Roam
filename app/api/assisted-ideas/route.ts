@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server';
 import {authorize} from '@/lib/authorize';
+import {aiConfigured,generateJSON} from '@/lib/ai';
 
 type Idea={destination:string;why_fits:string;best_for:string;start_date:string;end_date:string};
 const options=[
@@ -34,11 +35,17 @@ export async function POST(request:Request){
     if(recent.error)throw recent.error;if((recent.count||0)>=8)return NextResponse.json({error:'We’ve made plenty of ideas for today. Try again tomorrow.'},{status:429});
     const vibe=String(body.vibe||'').slice(0,50),origin=String(body.origin||'').slice(0,100),month=String(body.month||''),nights=Math.max(2,Math.min(14,Number(body.nights)||4));
     let ideas:Idea[]=options.slice(0,6).map((option,index)=>withDates(option,month||undefined,nights,index)),source='curated';
-    if(process.env.OPENAI_API_KEY){
+    if(aiConfigured()){
       try{
-        const today=dateKey(new Date()),response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'content-type':'application/json'},signal:AbortSignal.timeout(20000),body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4.1-mini',max_output_tokens:1800,input:[{role:'system',content:`Help a friend group pick a destination and a real future date range. Today is ${today}. Return 3 varied, realistic options. Keep every start date at least 14 days after today. Use the requested month if given, otherwise spread options across the next several months. Each end date must be after its start date by about the requested number of nights. Never claim live availability or prices.`},{role:'user',content:JSON.stringify({origin,vibe,preferred_month:month||'flexible',nights,group_size:Math.max(2,Math.min(40,Number(body.group_size)||6))})}],text:{format:{type:'json_schema',name:'destination_date_ideas',strict:true,schema:{type:'object',properties:{ideas:{type:'array',minItems:3,maxItems:3,items:{type:'object',properties:{destination:{type:'string'},why_fits:{type:'string'},best_for:{type:'string'},start_date:{type:'string'},end_date:{type:'string'}},required:['destination','why_fits','best_for','start_date','end_date'],additionalProperties:false}}},required:['ideas'],additionalProperties:false}}}})});
-        if(response.ok){const payload=await response.json(),raw=payload.output_text||payload.output?.flatMap((item:{content?:{text?:string}[]})=>item.content||[]).find((item:{text?:string})=>item.text)?.text,parsed=JSON.parse(raw),candidate=(parsed.ideas||[]) as Idea[];const floor=new Date();floor.setDate(floor.getDate()+14);const valid=candidate.filter(idea=>idea.destination&&idea.destination.length<=100&&validDate(idea.start_date)&&validDate(idea.end_date)&&Date.parse(`${idea.start_date}T12:00:00Z`)>=floor.getTime()&&Date.parse(`${idea.end_date}T12:00:00Z`)>Date.parse(`${idea.start_date}T12:00:00Z`));if(valid.length>=3){ideas=valid.slice(0,3);source='ai'}}
-      }catch{source='curated'}
+        const today=dateKey(new Date());
+        const parsed=await generateJSON<{ideas:Idea[]}>({schemaName:'destination_date_ideas',maxTokens:1800,timeoutMs:35000,
+          system:`Help a friend group pick a destination and a real future date range. Today is ${today}. Return 3 varied, realistic options. Keep every start date at least 14 days after today. Use the requested month if given, otherwise spread options across the next several months. Each end date must be after its start date by about the requested number of nights. Dates use YYYY-MM-DD. Never claim live availability or prices.`,
+          user:JSON.stringify({origin,vibe,preferred_month:month||'flexible',nights,group_size:Math.max(2,Math.min(40,Number(body.group_size)||6))}),
+          schema:{type:'object',properties:{ideas:{type:'array',minItems:3,maxItems:3,items:{type:'object',properties:{destination:{type:'string'},why_fits:{type:'string'},best_for:{type:'string'},start_date:{type:'string'},end_date:{type:'string'}},required:['destination','why_fits','best_for','start_date','end_date'],additionalProperties:false}}},required:['ideas'],additionalProperties:false}});
+        const candidate=(parsed.ideas||[]) as Idea[];const floor=new Date();floor.setDate(floor.getDate()+14);
+        const valid=candidate.filter(idea=>idea.destination&&idea.destination.length<=100&&validDate(idea.start_date)&&validDate(idea.end_date)&&Date.parse(`${idea.start_date}T12:00:00Z`)>=floor.getTime()&&Date.parse(`${idea.end_date}T12:00:00Z`)>Date.parse(`${idea.start_date}T12:00:00Z`));
+        if(valid.length>=3){ideas=valid.slice(0,3);source='ai'}
+      }catch(error){console.error('AI destination ideas failed, using curated list:',error);source='curated'}
     }
     await s.from('events').insert({trip_id:tripId,user_id:uid,event_type:'assisted_ideas_requested',metadata:{source,count:ideas.length}});
     return NextResponse.json({ideas,source});
