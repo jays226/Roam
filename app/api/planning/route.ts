@@ -51,9 +51,18 @@ export async function POST(req:Request){
       const validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`));
       if(!destination||!validDate(startDate)||!validDate(endDate)||endDate<startDate)return fail('Choose a destination and a valid date range.');
       const nights=Math.max(1,Math.round((Date.parse(`${endDate}T12:00:00Z`)-Date.parse(`${startDate}T12:00:00Z`))/86400000));
-      const update=await s.from('trips').update({destination,start_date:startDate,end_date:endDate,date_mode:'window',window_start:startDate,window_end:endDate,nights,journey_stage:'fares'}).eq('id',tripId);
+      // Dates the organizer already fixed skip fare comparison; AI-suggested dates go compare fares first.
+      const datesFixed=x.dates_fixed===true;
+      const update=await s.from('trips').update(datesFixed?{destination,start_date:startDate,end_date:endDate,date_mode:'exact',window_start:null,window_end:null,nights,journey_stage:'travel'}:{destination,start_date:startDate,end_date:endDate,date_mode:'window',window_start:startDate,window_end:endDate,nights,journey_stage:'fares'}).eq('id',tripId);
       if(update.error){if(/journey_stage|column|schema cache/i.test(update.error.message))return fail('Apply supabase/migrations/0009_fare_comparison_stage.sql to enable the flight date comparison step.',503);throw update.error;}
-      await emit(s,tripId,uid,'assisted_destination_dates_chosen',{destination,date_mode:'window',nights});return NextResponse.json({ok:true});
+      if(datesFixed){
+        // Going straight to travel: set up the day-by-day cities the fare step would otherwise create.
+        await s.from('trip_cities').delete().eq('trip_id',tripId);
+        const cityNames=destination.split(/\s*(?:→|>|\|)\s*/).filter(Boolean);let startDay=1;
+        const cityRows=cityNames.map((city,index)=>{const cityNights=index===cityNames.length-1?Math.max(1,nights-(cityNames.length-1)):Math.max(1,Math.floor(nights/cityNames.length)),row={trip_id:tripId,city,position:index,start_day:startDay,nights:cityNights};startDay+=cityNights;return row;});
+        if(cityRows.length){const citySave=await s.from('trip_cities').insert(cityRows);if(citySave.error&&!['42P01','PGRST205'].includes(citySave.error.code||''))throw citySave.error;}
+      }
+      await emit(s,tripId,uid,'assisted_destination_dates_chosen',{destination,date_mode:datesFixed?'exact':'window',nights,dates_fixed:datesFixed});return NextResponse.json({ok:true});
     }
     if(action==='assisted_fares_confirm'){
       if(!planner)return fail('Only the organizers can confirm the trip dates.',403);

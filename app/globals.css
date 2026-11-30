@@ -457,3 +457,8 @@ h1,h2,h3,.page-title{font-family:var(--font-heading),Arial,Helvetica,sans-serif;
 .flight-option-segments{margin:0;padding:8px 12px 10px 30px;border-top:1px dashed var(--roam-border);display:grid;gap:5px;font-size:12.5px}
 .flight-leg-links{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .flight-leg-links .travel-search-link{min-height:36px;font-size:13px}
+
+/* AI hints in trip creation and the assisted "where + when" step */
+.create-ai-hint{font-size:13.5px;line-height:1.45;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fdf1ea;color:#7a3414}
+.assisted-known{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.assisted-known .chip{display:inline-flex;align-items:center;gap:5px}
