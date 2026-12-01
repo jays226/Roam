@@ -12,9 +12,9 @@ const tabs:[TripTab,string,string][]=[['overview','Overview',''],['plan','Plan',
 
 export default function TripHeader({trip,members=[],active}:{trip:Trip;members?:Member[];active:TripTab}){
   const dates=trip.date_mode==='window'&&trip.window_start?`Around ${new Date(`${trip.window_start}T12:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric'})}${trip.window_end?`–${new Date(`${trip.window_end}T12:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`:''}${trip.nights?` · ${trip.nights} nights`:''}`:trip.start_date?`${new Date(`${trip.start_date}T12:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric'})}${trip.end_date?`–${new Date(`${trip.end_date}T12:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`:''}`:'Dates flexible';
-  return <div className="trip-navigation">{active!=='overview'&&<CollapsibleSections/>}
+  return <div className="trip-navigation solid-header" style={{'--trip-color':tripColor(trip.invite_code||trip.name)} as React.CSSProperties}>{active!=='overview'&&<CollapsibleSections/>}
     <header className="trip-header">
-      <Link href={`/t/${trip.invite_code}`} className="trip-cover-thumb solid" style={{background:tripColor(trip.invite_code||trip.name)}} aria-label="Back to trip overview"><span aria-hidden="true">{trip.name.trim()[0]?.toUpperCase()||<Mountain size={18}/>}</span></Link>
+      <Link href={`/t/${trip.invite_code}`} className="trip-cover-thumb solid" aria-label="Back to trip overview"><span aria-hidden="true">{trip.name.trim()[0]?.toUpperCase()||<Mountain size={18}/>}</span></Link>
       <div className="trip-header-copy"><Link href="/trips" className="trip-back"><ArrowLeft size={14}/> Trips</Link><h1>{trip.name}</h1><div className="trip-header-meta"><span>{trip.destination||'Destination TBD'}</span><span>·</span><span><CalendarDays size={13}/>{dates}</span></div></div>
       {members.length>0&&<div className="trip-header-avatars" aria-label={`${members.length} trip members`}>{members.slice(0,5).map(m=><span className="avatar" key={m.user_id} title={m.users?.first_name||'Member'}>{m.users?.first_name?.[0]||'?'}</span>)}{members.length>5&&<span className="avatar avatar-more">+{members.length-5}</span>}</div>}
     </header>

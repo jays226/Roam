@@ -463,8 +463,14 @@ h1,h2,h3,.page-title{font-family:var(--font-heading),Arial,Helvetica,sans-serif;
 .assisted-known{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
 .assisted-known .chip{display:inline-flex;align-items:center;gap:5px}
 
-/* Solid-color trip headers (no photos). Color comes from lib/trip-color.ts. */
-.trip-overview-cover.solid{position:relative;overflow:hidden;color:#fff}
-.trip-overview-cover.solid:before{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,rgba(255,255,255,.14),transparent 60%);pointer-events:none}
-.trip-overview-cover.solid .trip-overview-copy{text-shadow:none}
-.trip-cover-thumb.solid{color:#fff;text-decoration:none;font-family:var(--font-heading),Arial,sans-serif;font-size:22px;font-weight:700}
+/* Solid-color sticky trip header (name, dates, tabs). Color comes from lib/trip-color.ts. */
+.trip-navigation.solid-header{background:var(--trip-color);backdrop-filter:none;border-bottom:0;color:#fff}
+.solid-header .trip-header-copy h1,.solid-header .trip-back{color:#fff}
+.solid-header .trip-header-meta{color:rgba(255,255,255,.85)}
+.solid-header .trip-header-avatars .avatar{border-color:var(--trip-color)}
+.solid-header .trip-cover-thumb.solid{background:rgba(255,255,255,.16);color:#fff;text-decoration:none;font-family:var(--font-heading),Arial,sans-serif;font-size:22px;font-weight:700}
+.solid-header .trip-tabs a{color:rgba(255,255,255,.8)}
+.solid-header .trip-tabs a:hover{color:#fff}
+.solid-header .trip-tabs a.active{color:#fff}
+.solid-header .trip-tabs a.active:after{background:#fff}
+.solid-header :focus-visible{outline-color:#fff}
