@@ -462,3 +462,9 @@ h1,h2,h3,.page-title{font-family:var(--font-heading),Arial,Helvetica,sans-serif;
 .create-ai-hint{font-size:13.5px;line-height:1.45;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fdf1ea;color:#7a3414}
 .assisted-known{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
 .assisted-known .chip{display:inline-flex;align-items:center;gap:5px}
+
+/* Solid-color trip headers (no photos). Color comes from lib/trip-color.ts. */
+.trip-overview-cover.solid{position:relative;overflow:hidden;color:#fff}
+.trip-overview-cover.solid:before{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,rgba(255,255,255,.14),transparent 60%);pointer-events:none}
+.trip-overview-cover.solid .trip-overview-copy{text-shadow:none}
+.trip-cover-thumb.solid{color:#fff;text-decoration:none;font-family:var(--font-heading),Arial,sans-serif;font-size:22px;font-weight:700}
