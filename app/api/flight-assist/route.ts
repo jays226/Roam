@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {authorize} from '@/lib/authorize';
 import {aiConfigured,generateJSON} from '@/lib/ai';
-import {FlightSearchError,airportList,flightSearchConfigured,normalizeFlightNumber,searchLeg,validDate,type LegQuery,type LegResults} from '@/lib/flight-search';
+import {FlightSearchError,airportList,flightSearchConfigured,guessAirports,normalizeFlightNumber,searchLeg,validDate,type LegQuery,type LegResults} from '@/lib/flight-search';
 
 // AI flight finder. Two request shapes:
 //  {trip_id, text, home}     → AI reads what the traveler wants (or a pasted confirmation) and both legs are searched.
@@ -24,8 +24,6 @@ const planSchema={type:'object',properties:{
   flight_numbers:{type:'array',items:{type:'string'},description:'Flight numbers they already booked, like "DL 1234"'}},
   required:['origin_airports','destination_airports','outbound','return','nonstop_only','max_price','airlines','flight_numbers'],additionalProperties:false};
 
-const CITY_AIRPORTS:Record<string,string>={'new york':'JFK,LGA,EWR',nyc:'JFK,LGA,EWR',boston:'BOS',chicago:'ORD,MDW','los angeles':'LAX',' la ':'LAX','san francisco':'SFO',seattle:'SEA',miami:'MIA,FLL',atlanta:'ATL',dallas:'DFW,DAL',austin:'AUS',denver:'DEN',nashville:'BNA','new orleans':'MSY','las vegas':'LAS',vegas:'LAS',orlando:'MCO',washington:'DCA,IAD',' dc':'DCA,IAD',philadelphia:'PHL',charlotte:'CLT',houston:'IAH,HOU',phoenix:'PHX','san diego':'SAN',montreal:'YUL',toronto:'YYZ',cancun:'CUN','mexico city':'MEX',london:'LHR,LGW',paris:'CDG',lisbon:'LIS',barcelona:'BCN',rome:'FCO',tokyo:'HND,NRT',charlottesville:'CHO',richmond:'RIC'};
-const guessAirports=(value:string|null|undefined)=>{if(!value)return null;const direct=airportList(value.trim().length===3?value:'');if(direct)return direct;const lower=` ${value.toLowerCase()} `;const hit=Object.entries(CITY_AIRPORTS).find(([city])=>lower.includes(city));return hit?hit[1]:null};
 const hour=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(23,Math.round(v))):null;
 
 async function readRequest(text:string,context:Record<string,unknown>):Promise<Plan|null>{

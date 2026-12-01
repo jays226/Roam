@@ -8,6 +8,8 @@ export type FlightOption={id:string;airline:string;airlineLogo:string|null;fligh
 export type LegQuery={from:string;to:string;date:string;nonstop?:boolean;maxPrice?:number|null;earliestHour?:number|null;latestHour?:number|null;airlines?:string[]};
 export type LegResults={options:FlightOption[];googleFlightsUrl:string;priceLevel:string|null;typicalRange:[number,number]|null};
 
+import {aiConfigured,generateJSON} from './ai';
+
 export class FlightSearchError extends Error{}
 export const flightSearchConfigured=()=>Boolean(process.env.SERPAPI_API_KEY);
 
@@ -87,4 +89,39 @@ function demoLeg(q:LegQuery):LegResults{
   }
   options.sort((a,b)=>(a.price??0)-(b.price??0));options.slice(0,3).forEach(o=>{o.best=true});
   return {options,googleFlightsUrl:googleFlightsLink(q),priceLevel:null,typicalRange:null};
+}
+
+// ── Airport lookup: IATA codes as typed, a small city list, then Gemini as a fallback. ──
+const CITY_AIRPORTS:Record<string,string>={'new york':'JFK,LGA,EWR',nyc:'JFK,LGA,EWR',boston:'BOS',chicago:'ORD,MDW','los angeles':'LAX','san francisco':'SFO',seattle:'SEA',miami:'MIA,FLL',atlanta:'ATL',dallas:'DFW,DAL',austin:'AUS',denver:'DEN',nashville:'BNA','new orleans':'MSY','las vegas':'LAS',vegas:'LAS',orlando:'MCO',washington:'DCA,IAD',philadelphia:'PHL',charlotte:'CLT',houston:'IAH,HOU',phoenix:'PHX','san diego':'SAN',montreal:'YUL',toronto:'YYZ',cancun:'CUN','mexico city':'MEX',london:'LHR,LGW',paris:'CDG',lisbon:'LIS',barcelona:'BCN',rome:'FCO',tokyo:'HND,NRT',charlottesville:'CHO',richmond:'RIC','san juan':'SJU',savannah:'SAV',asheville:'AVL','lake tahoe':'RNO'};
+export function guessAirports(value:string|null|undefined){
+  if(!value)return null;
+  const trimmed=value.trim();
+  if(/^[A-Za-z]{3}$/.test(trimmed))return trimmed.toUpperCase();
+  const typed=trimmed.match(/\b[A-Z]{3}\b/g);if(typed&&typed.length&&typed.length<=3&&trimmed.length<=15)return typed.join(',');
+  const lower=` ${trimmed.toLowerCase()} `,hit=Object.entries(CITY_AIRPORTS).find(([city])=>lower.includes(city));
+  return hit?hit[1]:null;
+}
+export async function resolveAirports(value:string){
+  const guess=guessAirports(value);if(guess)return guess;
+  if(!aiConfigured())return null;
+  try{
+    const result=await generateJSON<{airports:string|null}>({schemaName:'airports',maxTokens:100,timeoutMs:20000,system:'Return the main commercial airport IATA codes for the place given, comma separated, at most 3 (only airports that serve that place). Use null if it is not a real place.',user:value.slice(0,120),schema:{type:'object',properties:{airports:{type:['string','null']}},required:['airports'],additionalProperties:false}});
+    return airportList(result.airports);
+  }catch{return null}
+}
+
+// ── Lowest round-trip price for one date pair (used by the "shift a day" fare grid). ──
+export async function lowestRoundTrip(from:string,to:string,outbound:string,ret:string):Promise<number|null>{
+  const key=process.env.SERPAPI_API_KEY;
+  if(!key){const h=hash(`${from}-${to}-${outbound}-${ret}`),base=140+hash([from,to].sort().join('-'))%220;return Math.round((base+h%90-((new Date(`${outbound}T12:00:00Z`).getUTCDay()+5)%7<2?0:25))/5)*5}
+  const params=new URLSearchParams({engine:'google_flights',type:'1',departure_id:from,arrival_id:to,outbound_date:outbound,return_date:ret,currency:'USD',hl:'en',gl:'us',api_key:key});
+  let response:Response;
+  try{response=await fetch(`https://serpapi.com/search.json?${params}`,{signal:AbortSignal.timeout(30000),next:{revalidate:CACHE_SECONDS}})}
+  catch{throw new FlightSearchError('Fare search took too long. Try again.')}
+  const data=await response.json().catch(()=>null);
+  if(response.status===401||response.status===403)throw new FlightSearchError('SerpApi rejected its API key. Check SERPAPI_API_KEY.');
+  if(response.status===429)throw new FlightSearchError('Roam has used this month’s free flight searches. Try again later.');
+  if(data?.error){if(/no results|hasn.?t returned any results/i.test(String(data.error)))return null;throw new FlightSearchError(/run out|limit/i.test(String(data.error))?'Roam has used this month’s free flight searches. Try again later.':'Fare search failed. Check the airports and dates.')}
+  const prices=[...(data?.best_flights||[]),...(data?.other_flights||[])].map((item:{price?:number})=>item.price).filter((p:unknown):p is number=>typeof p==='number');
+  return prices.length?Math.min(...prices):typeof data?.price_insights?.lowest_price==='number'?data.price_insights.lowest_price:null;
 }
