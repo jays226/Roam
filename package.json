@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:privacy": "node --test scripts/template-privacy.test.mjs",
-    "seed:demo": "node --env-file=.env.local scripts/seed-demo.mjs"
+    "seed:demo": "node --env-file=.env.local scripts/seed-demo.mjs",
+    "seed:joshua": "node --env-file=.env.local scripts/seed-joshua.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
